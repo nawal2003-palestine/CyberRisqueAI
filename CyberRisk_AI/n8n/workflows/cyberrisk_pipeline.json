@@ -1,0 +1,411 @@
+{
+  "name": "CyberRisk AI - Risk assessment pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cyberrisk-assessment",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "9765b64a-d9c3-4f69-b6af-c29750b14c3c",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "bbfbeb04-02fb-42fc-a71f-6bbdcd791606"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/assessments/{{ $('Webhook').item.json.body.assessment_id }}/stages/ingest",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.CYBERRISK_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3600000
+        }
+      },
+      "id": "7161ff55-918d-41aa-8fbf-07a1a3623a17",
+      "name": "1. Read documents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/assessments/{{ $('Webhook').item.json.body.assessment_id }}/stages/extract",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.CYBERRISK_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3600000
+        }
+      },
+      "id": "3f85dce7-275e-46b7-93bb-d9c2c4f2a03a",
+      "name": "2. Extract facts (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/assessments/{{ $('Webhook').item.json.body.assessment_id }}/stages/consolidate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.CYBERRISK_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3600000
+        }
+      },
+      "id": "be17fc99-1d15-49e6-9a98-8318609d3c73",
+      "name": "3. Verify evidence",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a57f610c-bef6-4a04-96c3-1128ee4d0a76",
+              "leftValue": "={{ $json.result.valid_facts }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e282eae1-3f48-455b-b47b-c48fb5e3e7f5",
+      "name": "Facts found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "18d4edc9-ae6b-472e-bf57-ca6f43d586a0",
+      "name": "Stop - no valid facts",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/assessments/{{ $('Webhook').item.json.body.assessment_id }}/stages/context",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.CYBERRISK_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3600000
+        }
+      },
+      "id": "736734ff-68a0-4c0d-8a31-f599560327c0",
+      "name": "4. Context & assets (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/assessments/{{ $('Webhook').item.json.body.assessment_id }}/stages/scenarios",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.CYBERRISK_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3600000
+        }
+      },
+      "id": "c3178d27-7715-456c-9a36-b3018ab7e4f8",
+      "name": "5. Risk scenarios (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/assessments/{{ $('Webhook').item.json.body.assessment_id }}/stages/score",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.CYBERRISK_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3600000
+        }
+      },
+      "id": "57af8402-9dc4-40fc-a696-65e8c6924932",
+      "name": "6. Risk scoring",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/assessments/{{ $('Webhook').item.json.body.assessment_id }}/stages/treat",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.CYBERRISK_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3600000
+        }
+      },
+      "id": "c70d609c-06d4-4189-9424-ebf04fa9a9bc",
+      "name": "7. Treatments (AI)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://backend:8000/api/assessments/{{ $('Webhook').item.json.body.assessment_id }}/stages/residual",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "={{ $env.CYBERRISK_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 3600000
+        }
+      },
+      "id": "42018575-d839-4ede-a145-71a3d8a6efc7",
+      "name": "8. Residual risk",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "917dac69-fdbd-4c91-beeb-321a1f5c409b",
+      "name": "Done - awaiting analyst validation",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "1. Read documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Read documents": {
+      "main": [
+        [
+          {
+            "node": "2. Extract facts (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Extract facts (AI)": {
+      "main": [
+        [
+          {
+            "node": "3. Verify evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Verify evidence": {
+      "main": [
+        [
+          {
+            "node": "Facts found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facts found?": {
+      "main": [
+        [
+          {
+            "node": "4. Context & assets (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop - no valid facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Context & assets (AI)": {
+      "main": [
+        [
+          {
+            "node": "5. Risk scenarios (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Risk scenarios (AI)": {
+      "main": [
+        [
+          {
+            "node": "6. Risk scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. Risk scoring": {
+      "main": [
+        [
+          {
+            "node": "7. Treatments (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Treatments (AI)": {
+      "main": [
+        [
+          {
+            "node": "8. Residual risk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. Residual risk": {
+      "main": [
+        [
+          {
+            "node": "Done - awaiting analyst validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

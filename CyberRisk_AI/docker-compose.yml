@@ -1,0 +1,97 @@
+# CyberRisk AI - all services.   Start:  docker compose up -d --build
+# Ollama runs natively on the host by default (see README). To run it in Docker
+# instead (Windows/Linux with NVIDIA GPU), use:  docker compose --profile ollama-docker up -d
+name: cyberrisk-ai
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cyberrisk
+      POSTGRES_USER: cyberrisk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyberrisk -d cyberrisk"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No "ports": the database is reachable only inside the Docker network.
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://cyberrisk:${POSTGRES_PASSWORD}@postgres:5432/cyberrisk
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+      OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-8192}
+      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-1800}
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-30m}
+      API_KEY: ${API_KEY:?Set API_KEY in .env}
+      CONFIG_DIR: /app/config
+      STORAGE_DIR: /data/storage
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+      OCR_LANG: ${OCR_LANG:-eng+fra}
+    volumes:
+      - ./config:/app/config:ro
+      - backend_data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8000:8000"       # API docs: http://localhost:8000/docs
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on: [backend]
+    environment:
+      BACKEND_URL: http://backend:8000
+      API_KEY: ${API_KEY}
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env}
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/cyberrisk-assessment
+    ports:
+      - "127.0.0.1:8501:8501"       # Interface: http://localhost:8501
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    environment:
+      GENERIC_TIMEZONE: ${TIMEZONE:-Africa/Casablanca}
+      TZ: ${TIMEZONE:-Africa/Casablanca}
+      N8N_SECURE_COOKIE: "false"                 # local http use only
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"      # the workflow reads CYBERRISK_API_KEY
+      CYBERRISK_API_KEY: ${API_KEY}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    ports:
+      - "127.0.0.1:5678:5678"       # n8n editor: http://localhost:5678
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama-docker"]
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  postgres_data:
+  backend_data:
+  n8n_data:
+  ollama_data:

@@ -1,0 +1,129 @@
+# =====================================================================
+#  CyberRisk AI - Detailed Prompt, PART A: Assessment configuration
+#  ---------------------------------------------------------------------
+#  This file defines every criterion and parameter of the assessment.
+#  Python reads it directly (scores, levels, acceptance decisions) and a
+#  summary of it is injected into the LLM prompts.
+#  Change values here, never in the code.
+# =====================================================================
+
+assessment:
+  name: "Internal IT Cybersecurity Risk Assessment"
+  methodology: "ISO/IEC 27005-aligned information security risk assessment"
+  language: "English"
+
+scope:
+  description: >
+    Internal IT infrastructure of the organisation described in the case study:
+    servers, databases, internal network, workstations, user and administrator
+    accounts, email, business applications and backups.
+  included:
+    - "Servers and databases"
+    - "Internal network and remote access"
+    - "Workstations and endpoints"
+    - "User and administrator accounts"
+    - "Email and business applications"
+    - "Backups and business continuity"
+    - "Security policies and procedures"
+  excluded:
+    - "Physical security of branch offices"
+
+asset_categories: ["Hardware", "Software", "Data", "Network", "People", "Service", "Infrastructure"]
+
+criticality_levels: ["Low", "Medium", "High", "Critical"]
+
+scales:
+  likelihood:
+    1: {label: "Rare",           meaning: "Not expected in the next 3 years; strong controls in place"}
+    2: {label: "Unlikely",       meaning: "Could occur once in 3 years; partial controls in place"}
+    3: {label: "Possible",       meaning: "Could occur about once a year"}
+    4: {label: "Likely",         meaning: "Expected several times a year or similar incidents already happened"}
+    5: {label: "Almost certain", meaning: "Expected monthly or more; weakness is actively exploited"}
+  impact:
+    1: {label: "Insignificant", meaning: "No measurable effect on business, data or customers"}
+    2: {label: "Minor",         meaning: "Limited disruption (< 1 day) or exposure of non-sensitive data"}
+    3: {label: "Moderate",      meaning: "Noticeable disruption (1-3 days) or limited exposure of internal data"}
+    4: {label: "Major",         meaning: "Serious disruption, exposure of sensitive data, legal or financial damage"}
+    5: {label: "Severe",        meaning: "Critical service stopped > 3 days, mass data breach, major regulatory sanction"}
+
+risk_calculation:
+  formula: "likelihood * impact"
+  max_score: 25
+  # Minimum score for each level, from the highest level to the lowest.
+  levels:
+    - {level: "Critical", min: 17}
+    - {level: "High",     min: 10}
+    - {level: "Moderate", min: 5}
+    - {level: "Low",      min: 1}
+
+acceptance_criteria:
+  Low:      {acceptable: true,  decision: "Accept and monitor",            deadline_days: null, approval: "Risk owner"}
+  Moderate: {acceptable: true,  decision: "Treat if cost-effective, otherwise accept with monitoring", deadline_days: 180, approval: "Risk owner"}
+  High:     {acceptable: false, decision: "Treatment required",            deadline_days: 90,   approval: "IT Security Manager"}
+  Critical: {acceptable: false, decision: "Urgent treatment required",     deadline_days: 30,   approval: "Management"}
+
+treatment:
+  options: ["Avoid", "Reduce", "Share", "Accept"]
+  control_catalogue: "iso27001_2022_annex_a.json"
+  max_controls_per_risk: 4
+  require_justification: true
+  # Python suggests controls to the AI when these words appear in a risk.
+  # (Small local models choose much better from a short, relevant list.)
+  control_hints:
+    phishing: ["6.3", "8.23", "5.17", "8.5"]
+    password: ["5.17", "8.5"]
+    authentication: ["8.5", "5.17"]
+    mfa: ["8.5", "5.17"]
+    multi-factor: ["8.5", "5.17"]
+    administrator: ["8.2", "5.18", "8.5"]
+    privileged: ["8.2", "8.18"]
+    shared account: ["5.16", "8.2"]
+    patch: ["8.8", "8.19", "8.32"]
+    update: ["8.8", "8.32"]
+    unsupported: ["8.8", "8.9"]
+    "2012": ["8.8", "8.9"]
+    malware: ["8.7", "8.1"]
+    ransomware: ["8.7", "8.13", "8.22"]
+    usb: ["7.10", "8.7", "8.1"]
+    backup: ["8.13", "5.30"]
+    restoration: ["8.13", "5.30"]
+    disk failure: ["8.14", "8.13", "7.13"]
+    availability: ["8.14", "5.30"]
+    flat network: ["8.22", "8.20"]
+    segmentation: ["8.22", "8.20"]
+    vpn: ["8.20", "8.21", "8.5"]
+    firewall: ["8.20", "8.21"]
+    log: ["8.15", "8.16"]
+    monitoring: ["8.16", "8.15"]
+    awareness: ["6.3"]
+    training: ["6.3"]
+    policy: ["5.1", "5.36"]
+    security officer: ["5.2", "5.4"]
+    web portal: ["8.26", "8.29", "8.8"]
+    incident: ["5.24", "5.26"]
+    personal data: ["5.34", "8.11", "8.24"]
+  # The expected residual IMPACT may only be lower than the initial impact when
+  # at least one of these consequence-limiting controls is proposed.
+  impact_reducing_controls: ["8.13", "8.14", "5.29", "5.30", "8.22", "8.24", "8.11", "8.12", "5.24", "5.26"]
+  # Residual likelihood/impact proposed by the AI are "expected" values until
+  # the analyst validates them and the controls are implemented.
+
+evidence:
+  require_quote: true
+  quote_match_threshold: 85        # 0-100 fuzzy match between quote and source text
+  allowed_confidence: ["confirmed", "potential", "unknown"]
+
+llm:
+  temperature: 0.1
+  max_retries: 2
+  # sentences = the document is split into numbered sentences and the AI labels each one
+  #             (recommended: exact evidence, faster). chunks = free extraction from text blocks.
+  extraction_mode: sentences
+  sentences_per_call: 24
+  chunk_tokens: 1000
+  chunk_overlap_tokens: 100
+
+deliverables:
+  - "risk_assessment_report"
+  - "risk_register"
+  - "risk_treatment_plan"
