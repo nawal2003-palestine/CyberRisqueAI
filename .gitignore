@@ -1,0 +1,31 @@
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+**/.streamlit/secrets.toml
+
+# Python / local tools
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+.DS_Store
+Thumbs.db
+
+# Runtime data: keep only the explanatory README
+/CyberRisk_AI/data/*
+!/CyberRisk_AI/data/README.md
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.log

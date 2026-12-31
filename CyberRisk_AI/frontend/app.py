@@ -485,7 +485,8 @@ MIME = {"pdf": "application/pdf",
 
 
 def reports_tab(aid):
-    st.write("Reports are generated from the validated data in the database.")
+    st.info("Reports include proposals awaiting human review. Complete all eight analysis stages first, "
+            "then review the validation status in the exported files before sharing them.")
     if st.button("📄 Generate the deliverables", type="primary"):
         with st.spinner("Generating..."):
             if safe(api.post, f"/api/assessments/{aid}/reports", timeout=300):

@@ -28,6 +28,14 @@ def generate_reports(db: Session, a: Assessment) -> list[str]:
     data = content.collect(db, a)
     if not data["risks"]:
         raise ValueError("No risks to report: run the pipeline first")
+    # Older assessments or manually skipped stages can have incomplete values even
+    # when a status says "reported". Do not export misleading scores or empty plans.
+    for risk in data["risks"]:
+        treatment = data["treatments"].get(risk.code)
+        if risk.score <= 0 or not risk.level:
+            raise ValueError("Risk scoring is incomplete: run the scoring stage again")
+        if not treatment or treatment.residual_score <= 0 or not treatment.residual_level:
+            raise ValueError("Treatment or residual scoring is incomplete: finish the last two stages")
     out = report_dir(a.id)
     rep = content.assessment_report(data)
     plan = content.treatment_plan(data)
