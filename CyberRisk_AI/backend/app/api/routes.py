@@ -385,13 +385,21 @@ def update_treatment(treatment_id: int, body: TreatmentUpdate, x_user: str = Hea
 @router.post("/assessments/{assessment_id}/reports")
 def create_reports(assessment_id: int, db: Session = Depends(get_session)):
     a = _get(db, assessment_id)
+    _mark_running(a.id)
     try:
-        files = generate_reports(db, a)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc))
-    a.status = "reported"
-    db.commit()
-    return {"files": files}
+        db.refresh(a)
+        if a.status not in {"awaiting_validation", "reported"}:
+            raise HTTPException(409, "Complete all analysis stages, including residual risk, before generating reports")
+        try:
+            files = generate_reports(db, a)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc))
+        a.status = "reported"
+        db.commit()
+        return {"files": files}
+    finally:
+        with _lock:
+            _running.discard(a.id)
 
 
 @router.get("/assessments/{assessment_id}/reports")

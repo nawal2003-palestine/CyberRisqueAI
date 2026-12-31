@@ -1,114 +1,176 @@
 # CyberRisk AI
 
-![tests](https://img.shields.io/badge/tests-42%20passed-brightgreen) ![python](https://img.shields.io/badge/python-3.11-blue) ![AI](https://img.shields.io/badge/AI-100%25%20local-6f42c1) ![ISO](https://img.shields.io/badge/ISO%2FIEC-27005%20%7C%2027001-1f3a5f)
+**Plateforme d'aide à l'évaluation des risques de cybersécurité, à la gouvernance et à l'audit documentaire.**  
+*Local AI-assisted cybersecurity risk assessment, with evidence tracking and human review.*
 
-**AI-assisted cybersecurity risk management, 100 % local.**
-CyberRisk AI reads a case study (PDF or DOCX) and a configuration that defines the assessment
-criteria, then produces an ISO/IEC 27005-aligned **Risk Assessment Report**, a **Risk Register**
-and a **Risk Treatment Plan** (ISO/IEC 27001:2022 Annex A controls). The AI model runs on the
-analyst's own computer through [Ollama]: no document leaves the machine.
+Projet académique — ENSA Tanger · Cybersécurité et Cyber Intelligence.
 
-Team project – ENSA Tanger, Cybersecurity and Cyber Intelligence:
-Naoual Wafiq, Safae Sahih, Sanae Nhari, Rihab Zouiliga, Alaa El Karma, Mariam Cheikh.
+[![Backend tests](https://github.com/nawal2003-palestine/CyberRisqueAI/actions/workflows/tests.yml/badge.svg)](https://github.com/nawal2003-palestine/CyberRisqueAI/actions/workflows/tests.yml)
 
-## How it works
+## Présentation
 
-| Step | Done by | What happens |
-|---|---|---|
-| 1. Read documents | Python | Text extraction page by page (OCR for scanned pages), split into numbered sentences. Sentences that give orders to an AI tool (prompt injection) are removed and logged. |
-| 2. Extract facts | **AI** | The model labels each sentence: asset, existing control, weakness, incident, threat, context. The quote of each fact is the original sentence, so evidence is exact. |
-| 3. Verify evidence | Python | Quote check, correction of frequent type confusions (e.g. a weakness labelled as an asset), duplicates, asset inventory. |
-| 4. Context & assets | **AI** + Python | Organisation context, asset criticality and C/I/A needs, information gaps. Python fills the organisation name and size from the document when the model misses them. |
-| 5. Risk scenarios | **AI** + Python | One scenario per weakness (actor → event → vulnerability → consequences), with proposed likelihood and impact. Python merges copied scenarios and asks again for uncovered weaknesses. |
-| 6. Risk scoring | Python | Score = likelihood × impact, level and acceptance decision from the configuration. Never done by the AI. |
-| 7. Treatments | **AI** | Treatment option, Annex A controls (with keyword suggestions from the configuration), action, owners, expected residual values. |
-| 8. Residual risk | Python | Control references checked against the 93 Annex A controls, residual values bounded by rules, priority and deadline. |
-| Validation | **Analyst** | Every risk and treatment can be corrected, validated or rejected in the interface; every change is in the audit log. |
+CyberRisk AI transforme un dossier documentaire en propositions structurées de faits, d'actifs, de risques et de mesures de traitement. Le projet s'appuie sur une démarche inspirée d'ISO/IEC 27005:2022 et sur les références de contrôles de l'Annexe A d'ISO/IEC 27001:2022. Le modèle de langage est exécuté localement via Ollama ; les calculs de cotation sont réalisés par Python et les décisions restent sous la responsabilité de l'analyste.
 
-The pipeline can be run from the interface (backend directly) or orchestrated by **n8n**
-(`n8n/workflows/`), which calls the 8 stages through the REST API.
+> **Statut : prototype fonctionnel en cours de validation.** Les résultats générés constituent des propositions, non des constats d'audit certifiés. L'utilisation de données réelles exige une recette métier et sécurité préalable.
 
-## Quick start on Windows (no Docker)
+## Fonctionnalités
 
-Requirements: Python 3.11, [Ollama] with a model (`ollama pull qwen2.5:3b`, or `qwen2.5:7b`
-with 16 GB of RAM and ~5 GB of free disk space). Optional: Node.js 24 LTS and `npm install -g n8n`.
+- Import de documents PDF et DOCX ; contrôle préalable de leur lisibilité et OCR facultatif.
+- Extraction des faits, rattachement aux passages sources, requalification et dédoublonnage.
+- Reconstitution du contexte, inventaire des actifs et identification des informations manquantes.
+- Proposition de scénarios de risque et cotation paramétrable (vraisemblance × impact).
+- Proposition de traitements et de références de contrôles ISO/IEC 27001, avec estimation du risque résiduel.
+- Revue humaine, commentaires, validation ou rejet, traçabilité des décisions.
+- Matrices de risques et tableau de bord initial/résiduel.
+- Génération de livrables PDF, Word et Excel ; contrôle des exports nécessaire avant diffusion.
+- Exécution directe du pipeline ou orchestration facultative avec n8n.
 
-1. Unzip the project, open the folder, double-click **`start_windows.bat`**.
-   The first start creates the `.env` file (random API key, you choose the interface password)
-   and installs the Python libraries.
-2. The interface opens at <http://127.0.0.1:8501>. Sign in, check **System status**
-   (release 1.0.0, Ollama online, model available).
-3. **New assessment** → upload the case study → keep or edit the two pre-filled inputs
-   (Part A: criteria, Part B: analyst instructions) → **Start risk assessment**.
-4. Follow the progress in **Assessments**, validate the risks and treatments, then generate the
-   reports in the **Reports** tab.
+## Architecture
 
-With n8n: double-click **`start_windows_with_n8n.bat`**, open <http://127.0.0.1:5678>, import
-`n8n/workflows/cyberrisk_pipeline_local.json`, publish it, then choose “n8n workflow” when you
-start an assessment. To stop everything: **`stop_windows.bat`**.
-
-Typical duration on a laptop CPU (i5, 16 GB, qwen2.5:3b) for a 3-page case study: 20 to 45 min.
-
-## Docker (server installation)
-
-```bash
-cp .env.example .env        # set API_KEY, APP_PASSWORD, POSTGRES_PASSWORD
-docker compose up -d        # backend, interface, PostgreSQL, n8n
-```
-Ollama runs on the host (`OLLAMA_URL=http://host.docker.internal:11434`) so it can use the GPU.
-
-## Configuration
-
-* `config/assessment_config.yaml` – **Part A**: scope, scales, risk levels, acceptance criteria,
-  treatment options, keyword → control suggestions, AI settings (`extraction_mode: sentences`).
-  It is validated before any analysis (for example, the risk levels must be ordered).
-* `config/analyst_instructions.md` – **Part B**: role, method and rules given to the AI.
-* `config/catalogues/iso27001_2022_annex_a.json` – the 93 Annex A controls.
-
-Both inputs can be changed for each assessment in the interface; the exact text used is stored
-with the assessment (“Prompt used” tab).
-
-## Quality checks
-
-```bash
-cd backend && python -m pytest -q                     # 42 automated tests (fake AI, no Ollama needed, also run by GitHub Actions)
-python scripts/evaluate.py --assessment 1 --expected my_reference_answer.yaml
-```
-`evaluate.py` compares an assessment with a reference answer written by the team before the
-analysis (recall of assets, vulnerabilities and risks, rejected quotes, prompt-injection test).
-The format of a reference answer is shown in `backend/tests/fixtures/atlas_expected_results.yaml`.
-
-## Documents supported
-
-The platform analyses **any case study** given as PDF or DOCX (one or several files):
-
-* text PDFs, tables (each row is kept with its column names), DOCX paragraphs and tables;
-* running headers, footers and page numbers are removed; words cut at the end of a line and
-  bullet lists are handled;
-* documents in **English or French** (the results are written in English);
-* scanned pages are read by OCR when Tesseract is installed (shown in System status);
-* every document is **checked before the analysis**: readable or not, pages, sentences, language,
-  prompt injections found, and estimated duration on this computer.
-
-## Repository
-
-```
-backend/    FastAPI API, pipeline (8 stages), risk engine, validation, report generators, tests
-frontend/   Streamlit interface
-config/     Part A (YAML), Part B (instructions), Annex A catalogue
-n8n/        n8n workflows (Docker and local versions)
-data/       runtime data: database, uploaded documents, generated reports (created automatically)
-scripts/    evaluation, Ollama test, demo
-docs/       project report (CyberRisk_AI_Rapport_de_projet.pdf)
+```mermaid
+flowchart TD
+    D[Documents PDF / DOCX] --> B[Backend FastAPI]
+    C[Critères YAML et instructions] --> B
+    U[Interface Streamlit] <--> B
+    B --> E[Lecture et extraction]
+    E --> L[Ollama : modèle local]
+    L --> F[Faits, actifs et risques proposés]
+    F --> R[Contrôles Python et cotation]
+    R --> V[Revue et validation humaine]
+    V --> X[Rapports PDF, Word et Excel]
+    B <--> S[Stockage des évaluations]
+    N[n8n : facultatif] --> B
 ```
 
-## Security notes
+| Composant | Technologie |
+| --- | --- |
+| Interface | Streamlit |
+| API | FastAPI, Pydantic |
+| IA locale | Ollama, Qwen2.5 |
+| Traitement des documents | Python, extraction PDF/DOCX, Tesseract facultatif |
+| Stockage | SQLAlchemy, configuration locale / PostgreSQL selon le déploiement |
+| Orchestration | n8n (facultatif) |
+| Qualité | pytest, GitHub Actions |
 
-* Everything runs locally; with the Windows launcher the backend and the interface listen on 127.0.0.1 only.
-* Every API call requires the `X-API-Key` header; the interface is password-protected
-  (5 attempts per session). Keep the `.env` file private – it is excluded from Git.
-* Uploads are limited in size and type; report downloads are protected against path traversal.
-* Document text is always passed to the AI as data; sentences addressed to AI tools are removed.
-* Results are decision support: a qualified analyst must validate them before use.
+## Démarrage rapide — Windows
 
-[Ollama]: https://ollama.com
+Les commandes suivantes correspondent à l'archive Windows du projet avec les lanceurs `start_windows.bat` et `stop_windows.bat`.
+
+**Prérequis :** Windows 10/11, Python 3.12 recommandé (le lanceur tente également Python 3.11), Ollama, espace disque disponible. Docker et n8n ne sont pas nécessaires pour le test local.
+
+1. Depuis GitHub, cliquer sur **Code → Download ZIP**, extraire le ZIP et ouvrir PowerShell dans le dossier extrait. Entrer ensuite dans le sous-dossier contenant les lanceurs :
+
+   ```powershell
+   cd .\CyberRisk_AI
+   ```
+2. Vérifier qu'Ollama est installé et que le modèle est disponible :
+
+   ```powershell
+   ollama list
+   ```
+
+   Si `qwen2.5:3b` n'apparaît pas, télécharger uniquement ce modèle :
+
+   ```powershell
+   ollama pull qwen2.5:3b
+   ```
+
+3. Lancer la plateforme :
+
+   ```powershell
+   .\start_windows.bat
+   ```
+
+   Lors du premier lancement, suivre les instructions de configuration et choisir un mot de passe solide. Conserver le terminal ouvert.
+
+4. Ouvrir [l'interface locale](http://127.0.0.1:8501). Vérifier **System status** : backend disponible, Ollama accessible, modèle présent.
+
+| Service | Adresse locale de cette archive |
+| --- | --- |
+| Interface | http://127.0.0.1:8501 |
+| Documentation API | http://127.0.0.1:8000/docs |
+| Ollama | http://127.0.0.1:11434 |
+| n8n (optionnel) | http://127.0.0.1:5678 |
+
+Arrêt des services du projet (uniquement si les ports 8000, 8501 et 5678 ne sont utilisés par aucune autre application ; sinon fermer les fenêtres propres au projet) :
+
+```powershell
+.\stop_windows.bat
+```
+
+Éviter deux analyses IA simultanées sur un même ordinateur peu puissant. Si un port est occupé, identifier le service concerné avant de l'arrêter.
+
+## Parcours d'une évaluation
+
+1. **New assessment** : créer une évaluation et importer un document fictif.
+2. Vérifier **Part A** (configuration YAML) et **Part B** (instructions de l'analyste).
+3. Démarrer l'analyse et suivre les étapes dans **Assessments**.
+4. Examiner **Evidence**, **Assets**, **Risks** et **Treatments**.
+5. Vérifier chaque citation dans le document, corriger les cotations et décider des validations. La génération de nouveaux exports exige la fin des huit étapes et le calcul des scores initiaux et résiduels.
+6. Consulter **Dashboard** et **Audit**, puis générer les livrables depuis **Reports**.
+7. Comparer les données exportées avec les données validées de l'interface avant diffusion.
+
+## Organisation du dépôt
+
+```text
+CyberRisqueAI/
+├── .github/workflows/   Intégration continue
+├── .gitignore          Exclusion des secrets et données privées
+├── README.md
+└── CyberRisk_AI/
+    ├── backend/             API, pipeline, moteur de cotation et tests
+    ├── frontend/            Interface Streamlit
+    ├── config/              Critères d'évaluation et instructions
+    ├── n8n/                 Workflows d'orchestration
+    ├── scripts/             Outils d'évaluation et maintenance
+    ├── docs/                Documentation et rapport du projet
+    ├── data/                Stockage local (données sensibles à exclure)
+    ├── .env.example        Modèle de configuration sans secrets
+    ├── start_windows.bat
+    └── stop_windows.bat
+```
+
+### Configuration
+
+- `config/assessment_config.yaml` : échelles, niveaux, critères d'acceptation et paramètres.
+- `config/analyst_instructions.md` : instructions d'analyse.
+- `config/catalogues/iso27001_2022_annex_a.json` : catalogue de références de contrôles.
+
+Les paramètres de chaque évaluation doivent être adaptés au périmètre et aux critères de l'organisation.
+
+### Tests
+
+Depuis le sous-dossier `CyberRisk_AI`, après installation des dépendances :
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Résultat de la vérification locale sous Python 3.12 : **44 tests réussis** (deux avertissements de dépréciation des dépendances). La suite automatisée utilise une IA factice ; elle ne remplace pas une évaluation réelle du modèle local. Le workflow `.github/workflows/tests.yml` permet d'intégrer les tests au dépôt GitHub. Le cas Atlas et son attendu sont disponibles dans `backend/tests/fixtures/`.
+
+## Résultats expérimentaux
+
+Les résultats historiques présentés dans le rapport concernent des cas fictifs et différentes révisions.
+
+| Cas | Observation |
+| --- | --- |
+| Atlas MicroFinance | 7 risques attendus sur 8 couverts dans l'essai final ; revue humaine requise. |
+| Veyrane Industrie (16 pages) | Dépassement de fenêtre de contexte identifié ; découpage et reprise par étape étudiés. Analyse complète non confirmée. |
+| Kasba Market (3 pages) | 28 faits, 7 risques proposés, 10 appels IA ; 6 231,2 secondes cumulées d'appels, soit environ 1 h 44. Aucun risque validé lors de la capture. |
+
+Les durées dépendent du modèle, du matériel et du volume documentaire. Le temps cumulé des appels n'est pas une mesure de la durée complète. Les écarts de rattachement des preuves et de cohérence des exports observés sur Kasba doivent être traités avant un usage professionnel.
+
+## Confidentialité et limites
+
+- Maintenir le modèle et les services sur un environnement autorisé ; vérifier la configuration et les flux réseau avant d'importer des dossiers sensibles.
+- Ne jamais archiver dans Git les secrets, fichiers `.env`, mots de passe, bases de données privées, dossiers clients ou exports confidentiels.
+- Une citation présente dans le document ne suffit pas à démontrer qu'elle justifie un fait. L'analyste doit vérifier la pertinence.
+- Le référencement d'un contrôle ISO ne démontre ni sa mise en œuvre ni une conformité certifiée.
+- Avant un pilote en entreprise : vérifier isolation des évaluations, contrôle des accès, sauvegardes, restauration, cohérence des exports et qualité mesurée sur des données de référence.
+
+## Documentation et perspectives
+
+Le [rapport de projet actuellement publié](CyberRisk_AI/docs/CyberRisk_AI_Rapport_de_projet.pdf) est conservé dans `CyberRisk_AI/docs/`. Les axes prioritaires sont la fiabilité des preuves, la cohérence interface/exports, la réduction des appels redondants, la mesure de performance et la recette d'un pilote GRC.
+
+Les modalités de diffusion et de réutilisation sont à définir avant redistribution ; se reporter aux éventuelles licences présentes dans le dépôt.

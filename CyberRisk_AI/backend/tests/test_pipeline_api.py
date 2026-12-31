@@ -50,6 +50,10 @@ def test_full_pipeline(client, config_text):
         r = client.post(f"/api/assessments/{aid}/stages/{stage}", headers=H)
         assert r.status_code == 200, f"{stage}: {r.text}"
         results[stage] = r.json()["result"]
+        if stage in ("scenarios", "score", "treat"):
+            premature = client.post(f"/api/assessments/{aid}/reports", headers=H)
+            assert premature.status_code == 409
+            assert not client.get(f"/api/assessments/{aid}/reports", headers=H).json()
 
     assert results["ingest"]["pages"] == 3
     assert results["consolidate"]["evidence_rejected"] >= 1          # hallucinated quote rejected
@@ -102,6 +106,16 @@ def test_full_pipeline(client, config_text):
     wb = openpyxl.load_workbook(report_dir(aid) / "risk_register.xlsx")
     assert {"Risk Register", "Treatment Plan", "Assets", "Evidence", "Criteria"} <= set(wb.sheetnames)
     assert wb["Risk Register"].max_row == len(risks) + 1
+    current_risks = {r["code"]: r for r in client.get(f"/api/assessments/{aid}/risks", headers=H).json()}
+    current_treatments = {t["risk_code"]: t for t in client.get(f"/api/assessments/{aid}/treatments", headers=H).json()}
+    for row in wb["Risk Register"].iter_rows(min_row=2, values_only=True):
+        assert row[10] == current_risks[row[0]]["score"] > 0
+        assert row[11] == current_risks[row[0]]["level"]
+    assert wb["Treatment Plan"].max_row == len(current_risks) + 1
+    for row in wb["Treatment Plan"].iter_rows(min_row=2, values_only=True):
+        assert row[11] == current_treatments[row[0]]["residual_score"] > 0
+        assert row[12] == current_treatments[row[0]]["residual_level"]
+    wb.close()
 
     detail = client.get(f"/api/assessments/{aid}", headers=H).json()
     assert detail["status"] == "reported" and detail["context"]["organisation_name"] == "Atlas MicroFinance"
@@ -210,3 +224,11 @@ def test_interrupted_analysis_is_recovered_at_startup(client):
     a = client.get(f"/api/assessments/{aid}", headers=H).json()
     assert a["status"] == "interrupted" and "extract" in a["error"]
     assert client.delete(f"/api/assessments/{aid}", headers=H).status_code == 200
+
+
+
+def test_report_generation_requires_completed_analysis(client):
+    aid = client.post("/api/assessments", data={"name": "Unfinished report test"}, headers=H).json()["id"]
+    response = client.post(f"/api/assessments/{aid}/reports", headers=H)
+    assert response.status_code == 409
+    assert not client.get(f"/api/assessments/{aid}/reports", headers=H).json()
