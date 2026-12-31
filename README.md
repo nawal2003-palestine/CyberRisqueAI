@@ -171,6 +171,6 @@ Les durées dépendent du modèle, du matériel et du volume documentaire. Le te
 
 ## Documentation et perspectives
 
-Le [rapport de projet actuellement publié](CyberRisk_AI/docs/CyberRisk_AI_Rapport_de_projet.pdf) est conservé dans `CyberRisk_AI/docs/`. Les axes prioritaires sont la fiabilité des preuves, la cohérence interface/exports, la réduction des appels redondants, la mesure de performance et la recette d'un pilote GRC.
+Le [rapport de projet final](CyberRisk_AI/docs/CyberRisk_AI_Rapport_de_projet_final.pdf) et le [rapport initial](CyberRisk_AI/docs/CyberRisk_AI_Rapport_de_projet.pdf) sont disponibles dans `CyberRisk_AI/docs/`. Les axes prioritaires sont la fiabilité des preuves, la cohérence interface/exports, la réduction des appels redondants, la mesure de performance et la recette d'un pilote GRC.
 
 Les modalités de diffusion et de réutilisation sont à définir avant redistribution ; se reporter aux éventuelles licences présentes dans le dépôt.
